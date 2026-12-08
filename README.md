@@ -10,6 +10,12 @@ A full-stack, single-owner pharmacy inventory and automated batch-expiry trackin
 - **Automatic Expiry Alert Engine**: Evaluates `remaining_days = expiry_date - current_date` across configurable thresholds (default 90 / 30 / 7 days), excludes expired stock from saleable inventory, and deduplicates notifications cleanly.
 - **Reports & Exports**: 7 filterable reports with **PDF**, **Excel (.xlsx)**, and **Print** export.
 
+## Quick Start (Windows)
+Run everything cleanly with the included launcher scripts or from separate VS Code terminals:
+- **One-click / One-command**: `.\start-all.bat`
+- **Backend only**: `.\start-backend.bat` (auto-starts portable MySQL if present at `D:\mysql-8.0`, then runs `python manage.py runserver 127.0.0.1:8000`)
+- **Frontend only**: `.\start-frontend.bat` (runs `npm run dev` on `http://127.0.0.1:5173`)
+
 ## Documentation
 - [Project Overview & Setup](documentation/project-overview.md)
 - [Database Design](documentation/database-design.md)
