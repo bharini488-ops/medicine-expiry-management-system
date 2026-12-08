@@ -18,6 +18,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { authService } from "../services/authService";
 import { extractErrorMessage } from "../services/api";
+import { unlockAudioContext } from "../utils/alarmAudio";
 
 export default function LoginPage() {
   const { isAuthenticated, login } = useAuth();
@@ -61,6 +62,7 @@ export default function LoginPage() {
     }
 
     setSubmitting(true);
+    unlockAudioContext();
     try {
       await login({
         identifier: identifier.trim(),
@@ -85,6 +87,7 @@ export default function LoginPage() {
       return;
     }
     setSubmitting(true);
+    unlockAudioContext();
     try {
       const res = await authService.forgotPassword(identifier.trim());
       setInfoMsg(res.detail);
@@ -116,6 +119,7 @@ export default function LoginPage() {
     }
 
     setSubmitting(true);
+    unlockAudioContext();
     try {
       const res = await authService.resetPassword({
         identifier: identifier.trim(),

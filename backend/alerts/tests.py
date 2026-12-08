@@ -179,3 +179,27 @@ class ExpiryAlertAndReportTests(APITestCase):
         xlsx_res = self.client.get(reverse("reports-generate"), {"type": "inventory", "export": "xlsx"})
         self.assertEqual(xlsx_res.status_code, status.HTTP_200_OK)
         self.assertTrue(xlsx_res.content.startswith(b"PK"))
+
+    def test_today_expiring_batch_included_in_dashboard_critical_alerts(self):
+        today = timezone.localdate()
+        create_medicine_batch(
+            validated_data={
+                "medicine": self.med_zero,
+                "batch_number": "TODAY-00",
+                "manufacturing_date": today - timedelta(days=180),
+                "expiry_date": today,
+                "purchase_date": today - timedelta(days=120),
+                "purchase_price": Decimal("50.00"),
+                "selling_price": Decimal("85.00"),
+                "initial_quantity": 4,
+            }
+        )
+        dash = self.client.get(reverse("dashboard-overview"))
+        self.assertEqual(dash.status_code, status.HTTP_200_OK)
+        today_items = [
+            b for b in dash.data["alerts"]["expiring_7_days"] if b["remaining_days"] == 0
+        ]
+        self.assertEqual(len(today_items), 1)
+        self.assertEqual(today_items[0]["batch_number"], "TODAY-00")
+        self.assertEqual(today_items[0]["medicine_id"], self.med_zero.id)
+        self.assertEqual(today_items[0]["expiry_status"], "CRITICAL")
