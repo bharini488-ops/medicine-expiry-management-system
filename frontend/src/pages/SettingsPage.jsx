@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Lock,
   Save,
   ShieldCheck,
   Sliders,
@@ -65,6 +66,8 @@ export default function SettingsPage() {
 
   const [admins, setAdmins] = useState([]);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [adminModalKey, setAdminModalKey] = useState(0);
+  const [adminInputsUnlocked, setAdminInputsUnlocked] = useState(false);
   const [adminForm, setAdminForm] = useState({
     username: "",
     full_name: "",
@@ -77,6 +80,35 @@ export default function SettingsPage() {
   const [savingAdmin, setSavingAdmin] = useState(false);
   const [deleteAdminTarget, setDeleteAdminTarget] = useState(null);
   const [deletingAdmin, setDeletingAdmin] = useState(false);
+
+  const openAdminModal = () => {
+    setAdminForm({
+      username: "",
+      full_name: "",
+      email: "",
+      phone: "",
+      password: "",
+      confirm_password: "",
+    });
+    setShowAdminPwd(false);
+    setAdminInputsUnlocked(false);
+    setAdminModalKey((k) => k + 1);
+    setAdminModalOpen(true);
+  };
+
+  const closeAdminModal = () => {
+    setAdminModalOpen(false);
+    setShowAdminPwd(false);
+    setAdminInputsUnlocked(false);
+    setAdminForm({
+      username: "",
+      full_name: "",
+      email: "",
+      phone: "",
+      password: "",
+      confirm_password: "",
+    });
+  };
 
   const loadAdmins = useCallback(async () => {
     try {
@@ -581,6 +613,7 @@ export default function SettingsPage() {
       {/* Change Password */}
       <form
         onSubmit={handleChangePassword}
+        autoComplete="off"
         className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card space-y-5"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -610,6 +643,8 @@ export default function SettingsPage() {
             </label>
             <input
               type={showPwd ? "text" : "password"}
+              name="current_admin_password"
+              autoComplete="current-password"
               required
               value={pwdForm.current_password}
               onChange={(e) => setPwdForm({ ...pwdForm, current_password: e.target.value })}
@@ -622,6 +657,8 @@ export default function SettingsPage() {
             </label>
             <input
               type={showPwd ? "text" : "password"}
+              name="new_admin_password"
+              autoComplete="new-password"
               required
               value={pwdForm.new_password}
               onChange={(e) => setPwdForm({ ...pwdForm, new_password: e.target.value })}
@@ -634,6 +671,8 @@ export default function SettingsPage() {
             </label>
             <input
               type={showPwd ? "text" : "password"}
+              name="confirm_new_admin_password"
+              autoComplete="new-password"
               required
               value={pwdForm.confirm_password}
               onChange={(e) => setPwdForm({ ...pwdForm, confirm_password: e.target.value })}
@@ -669,7 +708,7 @@ export default function SettingsPage() {
           </div>
           <button
             type="button"
-            onClick={() => setAdminModalOpen(true)}
+            onClick={openAdminModal}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D9488] px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 shrink-0"
           >
             <UserPlus className="h-4 w-4" />
@@ -686,7 +725,13 @@ export default function SettingsPage() {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-bold text-slate-900">{item.username}</p>
-                  <span className="rounded-full bg-[#172554]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#172554]">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      item.is_primary_owner
+                        ? "bg-[#172554] text-white"
+                        : "bg-[#172554]/10 text-[#172554]"
+                    }`}
+                  >
                     {item.role}
                   </span>
                   {item.is_current_user && (
@@ -709,7 +754,16 @@ export default function SettingsPage() {
                 </p>
               </div>
 
-              {!item.is_current_user && (
+              {item.is_primary_owner ? (
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 shrink-0">
+                  <Lock className="h-3.5 w-3.5 text-[#172554]" />
+                  Protected Owner
+                </span>
+              ) : item.is_current_user ? (
+                <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                  Active session (cannot self-delete)
+                </span>
+              ) : (
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
@@ -736,12 +790,12 @@ export default function SettingsPage() {
       {/* Add New Admin Modal */}
       <Modal
         isOpen={adminModalOpen}
-        onClose={() => setAdminModalOpen(false)}
+        onClose={closeAdminModal}
         title="Add New Admin Account"
         subtitle="The new user will have full ADMIN / OWNER permissions across the entire pharmacy system."
         size="md"
       >
-        <form onSubmit={handleCreateAdmin} className="space-y-4">
+        <form key={adminModalKey} onSubmit={handleCreateAdmin} autoComplete="off" className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -749,10 +803,16 @@ export default function SettingsPage() {
               </label>
               <input
                 type="text"
+                name={`new_admin_id_${adminModalKey}`}
+                autoComplete="off"
+                data-lpignore="true"
+                readOnly={!adminInputsUnlocked}
+                onFocus={() => setAdminInputsUnlocked(true)}
+                onPointerDown={() => setAdminInputsUnlocked(true)}
                 required
                 value={adminForm.username}
                 onChange={(e) => setAdminForm({ ...adminForm, username: e.target.value })}
-                placeholder="e.g., Harini@2007"
+                placeholder="e.g., Arjun@2026"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0D9488] focus:outline-none"
               />
             </div>
@@ -762,9 +822,14 @@ export default function SettingsPage() {
               </label>
               <input
                 type="text"
+                name={`new_admin_fullname_${adminModalKey}`}
+                autoComplete="off"
+                readOnly={!adminInputsUnlocked}
+                onFocus={() => setAdminInputsUnlocked(true)}
+                onPointerDown={() => setAdminInputsUnlocked(true)}
                 value={adminForm.full_name}
                 onChange={(e) => setAdminForm({ ...adminForm, full_name: e.target.value })}
-                placeholder="e.g., Harini"
+                placeholder="e.g., Arjun Kumar"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0D9488] focus:outline-none"
               />
             </div>
@@ -774,9 +839,14 @@ export default function SettingsPage() {
               </label>
               <input
                 type="email"
+                name={`new_admin_email_${adminModalKey}`}
+                autoComplete="off"
+                readOnly={!adminInputsUnlocked}
+                onFocus={() => setAdminInputsUnlocked(true)}
+                onPointerDown={() => setAdminInputsUnlocked(true)}
                 value={adminForm.email}
                 onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })}
-                placeholder="harini@pharmacy.local"
+                placeholder="admin@pharmacy.local"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0D9488] focus:outline-none"
               />
             </div>
@@ -786,6 +856,11 @@ export default function SettingsPage() {
               </label>
               <input
                 type="text"
+                name={`new_admin_phone_${adminModalKey}`}
+                autoComplete="off"
+                readOnly={!adminInputsUnlocked}
+                onFocus={() => setAdminInputsUnlocked(true)}
+                onPointerDown={() => setAdminInputsUnlocked(true)}
                 value={adminForm.phone}
                 onChange={(e) => setAdminForm({ ...adminForm, phone: e.target.value })}
                 placeholder="+91 ..."
@@ -799,6 +874,12 @@ export default function SettingsPage() {
               <div className="relative">
                 <input
                   type={showAdminPwd ? "text" : "password"}
+                  name={`new_admin_pwd_${adminModalKey}`}
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  readOnly={!adminInputsUnlocked}
+                  onFocus={() => setAdminInputsUnlocked(true)}
+                  onPointerDown={() => setAdminInputsUnlocked(true)}
                   required
                   value={adminForm.password}
                   onChange={(e) => setAdminForm({ ...adminForm, password: e.target.value })}
@@ -820,6 +901,12 @@ export default function SettingsPage() {
               </label>
               <input
                 type={showAdminPwd ? "text" : "password"}
+                name={`new_admin_pwd_confirm_${adminModalKey}`}
+                autoComplete="new-password"
+                data-lpignore="true"
+                readOnly={!adminInputsUnlocked}
+                onFocus={() => setAdminInputsUnlocked(true)}
+                onPointerDown={() => setAdminInputsUnlocked(true)}
                 required
                 value={adminForm.confirm_password}
                 onChange={(e) => setAdminForm({ ...adminForm, confirm_password: e.target.value })}
@@ -832,7 +919,7 @@ export default function SettingsPage() {
           <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
             <button
               type="button"
-              onClick={() => setAdminModalOpen(false)}
+              onClick={closeAdminModal}
               className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"
             >
               Cancel

@@ -26,6 +26,17 @@ def _find_active_owner(identifier: str):
     )
 
 
+def is_user_primary_owner(user) -> bool:
+    """Return True if this user is the protected Primary Owner."""
+    profile = getattr(user, "owner_profile", None)
+    if profile and profile.is_primary_owner:
+        return True
+    if not OwnerProfile.objects.filter(is_primary_owner=True).exists():
+        first_super = User.objects.filter(is_superuser=True).order_by("id").first()
+        return bool(first_super and user.pk == first_super.pk)
+    return False
+
+
 class OwnerProfileSerializer(serializers.ModelSerializer):
     """Read/write serializer combining User identity and OwnerProfile details."""
 
@@ -42,6 +53,7 @@ class OwnerProfileSerializer(serializers.ModelSerializer):
             "username",
             "email",
             "role",
+            "is_primary_owner",
             "full_name",
             "pharmacy_name",
             "phone",
@@ -52,7 +64,7 @@ class OwnerProfileSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "username", "role", "last_login", "created_at", "updated_at"]
+        read_only_fields = ["id", "username", "role", "is_primary_owner", "last_login", "created_at", "updated_at"]
 
     def get_role(self, _obj) -> str:
         return "ADMIN / OWNER"
@@ -197,6 +209,7 @@ class AdminAccountSerializer(serializers.ModelSerializer):
     pharmacy_name = serializers.SerializerMethodField()
     phone = serializers.SerializerMethodField()
     role = serializers.SerializerMethodField()
+    is_primary_owner = serializers.SerializerMethodField()
     is_current_user = serializers.SerializerMethodField()
 
     class Meta:
@@ -209,6 +222,7 @@ class AdminAccountSerializer(serializers.ModelSerializer):
             "pharmacy_name",
             "phone",
             "role",
+            "is_primary_owner",
             "is_active",
             "is_current_user",
             "last_login",
@@ -227,8 +241,11 @@ class AdminAccountSerializer(serializers.ModelSerializer):
         profile = getattr(obj, "owner_profile", None)
         return profile.phone if profile else ""
 
-    def get_role(self, _obj) -> str:
-        return "ADMIN / OWNER"
+    def get_role(self, obj) -> str:
+        return "PRIMARY OWNER" if is_user_primary_owner(obj) else "ADMIN"
+
+    def get_is_primary_owner(self, obj) -> bool:
+        return is_user_primary_owner(obj)
 
     def get_is_current_user(self, obj) -> bool:
         request = self.context.get("request")

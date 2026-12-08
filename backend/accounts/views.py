@@ -28,6 +28,7 @@ from .serializers import (
     OwnerLoginSerializer,
     OwnerProfileSerializer,
     ResetPasswordSerializer,
+    is_user_primary_owner,
 )
 
 User = get_user_model()
@@ -247,6 +248,7 @@ class AdminAccountListCreateView(APIView):
                 full_name=(data.get("full_name") or "").strip() or data["username"],
                 pharmacy_name=default_pharmacy,
                 phone=(data.get("phone") or "").strip(),
+                is_primary_owner=False,
             )
 
         return Response(
@@ -256,14 +258,19 @@ class AdminAccountListCreateView(APIView):
 
 
 class AdminAccountDetailView(APIView):
-    """Activate/deactivate or remove another Admin / Owner account (self-protected)."""
+    """Activate/deactivate or remove another Admin account (Primary Owner & self protected)."""
 
     permission_classes = [IsPharmacyOwner]
 
     def patch(self, request, pk: int):
-        target = User.objects.filter(pk=pk, is_superuser=True).first()
+        target = User.objects.filter(pk=pk, is_superuser=True).select_related("owner_profile").first()
         if not target:
             return Response({"error": "Admin account not found."}, status=status.HTTP_404_NOT_FOUND)
+        if is_user_primary_owner(target):
+            return Response(
+                {"error": "The Primary Owner account is protected and cannot be disabled."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if target.pk == request.user.pk:
             return Response(
                 {"error": "You cannot deactivate your own currently signed-in admin account."},
@@ -283,9 +290,14 @@ class AdminAccountDetailView(APIView):
         )
 
     def delete(self, request, pk: int):
-        target = User.objects.filter(pk=pk, is_superuser=True).first()
+        target = User.objects.filter(pk=pk, is_superuser=True).select_related("owner_profile").first()
         if not target:
             return Response({"error": "Admin account not found."}, status=status.HTTP_404_NOT_FOUND)
+        if is_user_primary_owner(target):
+            return Response(
+                {"error": "The Primary Owner account is protected and cannot be deleted."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if target.pk == request.user.pk:
             return Response(
                 {"error": "You cannot delete your own currently signed-in admin account."},

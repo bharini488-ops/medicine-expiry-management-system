@@ -25,6 +25,7 @@ class Command(BaseCommand):
         parser.add_argument("--phone", type=str, default="", help="Pharmacy contact phone")
         parser.add_argument("--address", type=str, default="", help="Pharmacy street address")
         parser.add_argument("--license-number", type=str, default="", help="Drug license number")
+        parser.add_argument("--primary-owner", action="store_true", help="Mark account as protected Primary Owner")
         parser.add_argument("--update", action="store_true", help="Update existing owner profile if already present")
 
     def handle(self, *args, **options):
@@ -107,10 +108,13 @@ class Command(BaseCommand):
                     profile.address = options["address"]
                 if options["license_number"]:
                     profile.license_number = options["license_number"]
+                if options["primary_owner"] or not OwnerProfile.objects.filter(is_primary_owner=True).exists():
+                    profile.is_primary_owner = True
                 profile.save()
                 SystemSettings.get_solo()
                 self.stdout.write(self.style.SUCCESS(f"Updated admin account '{user.username}'."))
             else:
+                has_primary = OwnerProfile.objects.filter(is_primary_owner=True).exists()
                 user = User.objects.create_superuser(
                     username=username,
                     email=email,
@@ -123,6 +127,7 @@ class Command(BaseCommand):
                     phone=options["phone"],
                     address=options["address"],
                     license_number=options["license_number"],
+                    is_primary_owner=bool(options["primary_owner"] or not has_primary),
                 )
                 SystemSettings.get_solo()
                 self.stdout.write(

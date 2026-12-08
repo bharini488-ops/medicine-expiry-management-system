@@ -54,11 +54,13 @@ class OwnerAuthTests(APITestCase):
             format="json",
         )
         self.assertEqual(create_resp.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(create_resp.data["role"], "ADMIN / OWNER")
+        self.assertEqual(create_resp.data["role"], "ADMIN")
+        self.assertFalse(create_resp.data["is_primary_owner"])
+        second_admin_id = create_resp.data["id"]
 
-        # Cannot delete self
-        self_del = self.client.delete(reverse("admin-accounts-detail", args=[self.owner.id]))
-        self.assertEqual(self_del.status_code, status.HTTP_400_BAD_REQUEST)
+        # Primary Owner cannot be deleted (even by self)
+        primary_self_del = self.client.delete(reverse("admin-accounts-detail", args=[self.owner.id]))
+        self.assertEqual(primary_self_del.status_code, status.HTTP_403_FORBIDDEN)
 
         # New admin can log in and access admin routes as ADMIN / OWNER
         self.client.force_authenticate(user=None)
@@ -72,6 +74,31 @@ class OwnerAuthTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {login_resp.data['access']}")
         dash_resp = self.client.get(reverse("dashboard-overview"))
         self.assertEqual(dash_resp.status_code, status.HTTP_200_OK)
+
+        # Secondary admin cannot delete self (400) and cannot disable or delete Primary Owner (403)
+        sec_self_del = self.client.delete(reverse("admin-accounts-detail", args=[second_admin_id]))
+        self.assertEqual(sec_self_del.status_code, status.HTTP_400_BAD_REQUEST)
+        disable_primary = self.client.patch(
+            reverse("admin-accounts-detail", args=[self.owner.id]),
+            {"is_active": False},
+            format="json",
+        )
+        self.assertEqual(disable_primary.status_code, status.HTTP_403_FORBIDDEN)
+        del_primary = self.client.delete(reverse("admin-accounts-detail", args=[self.owner.id]))
+        self.assertEqual(del_primary.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Primary Owner can disable and delete the secondary admin
+        self.client.credentials()
+        self.client.force_authenticate(user=self.owner)
+        disable_second = self.client.patch(
+            reverse("admin-accounts-detail", args=[second_admin_id]),
+            {"is_active": False},
+            format="json",
+        )
+        self.assertEqual(disable_second.status_code, status.HTTP_200_OK)
+        self.assertFalse(disable_second.data["is_active"])
+        del_second = self.client.delete(reverse("admin-accounts-detail", args=[second_admin_id]))
+        self.assertEqual(del_second.status_code, status.HTTP_204_NO_CONTENT)
 
     def test_login_with_username_and_email_and_logout(self):
         url = reverse("owner-login")

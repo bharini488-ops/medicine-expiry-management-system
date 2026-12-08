@@ -17,6 +17,7 @@ class OwnerProfile(models.Model):
     address = models.TextField(blank=True)
     license_number = models.CharField(max_length=100, blank=True)
     gst_number = models.CharField(max_length=50, blank=True)
+    is_primary_owner = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
