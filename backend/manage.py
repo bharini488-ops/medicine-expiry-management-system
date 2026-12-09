@@ -10,8 +10,10 @@ DB_COMMANDS = {
     "makemigrations",
     "test",
     "create_owner",
+    "ensure_owner",
     "reset_owner_password",
     "check_expiry_alerts",
+    "seed_demo_data",
     "shell",
     "dbshell",
 }

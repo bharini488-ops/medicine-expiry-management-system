@@ -136,3 +136,26 @@ class InventoryBatchTests(APITestCase):
             format="json",
         )
         self.assertEqual(over_deduct.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_seed_demo_data_populates_and_is_idempotent(self):
+        from alerts.models import Notification
+
+        MedicineBatch.objects.all().delete()
+        Medicine.objects.all().delete()
+        MedicineCategory.objects.all().delete()
+
+        out1 = StringIO()
+        call_command("seed_demo_data", stdout=out1)
+        self.assertIn("seeded successfully", out1.getvalue())
+        med_count = Medicine.objects.count()
+        batch_count = MedicineBatch.objects.count()
+        notif_count = Notification.objects.count()
+        self.assertGreaterEqual(med_count, 4)
+        self.assertGreaterEqual(batch_count, 6)
+        self.assertGreater(notif_count, 0)
+
+        out2 = StringIO()
+        call_command("seed_demo_data", stdout=out2)
+        self.assertIn("already exists", out2.getvalue())
+        self.assertEqual(Medicine.objects.count(), med_count)
+        self.assertEqual(MedicineBatch.objects.count(), batch_count)

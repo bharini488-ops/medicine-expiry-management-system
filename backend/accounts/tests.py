@@ -170,3 +170,33 @@ class OwnerAuthTests(APITestCase):
             format="json",
         )
         self.assertEqual(good_login.status_code, status.HTTP_200_OK)
+
+    def test_ensure_owner_creates_when_empty_and_skips_when_present(self):
+        out = StringIO()
+        call_command("ensure_owner", auto=True, stdout=out)
+        self.assertIn("already exists", out.getvalue())
+        self.assertEqual(User.objects.filter(is_superuser=True).count(), 1)
+
+        User.objects.filter(is_superuser=True).delete()
+        out2 = StringIO()
+        call_command("ensure_owner", auto=True, stdout=out2)
+        self.assertIn("Primary Owner created", out2.getvalue())
+        self.assertEqual(User.objects.filter(is_superuser=True).count(), 1)
+
+    def test_ensure_local_env_generates_sqlite_env_when_missing(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from config.env_setup import ensure_local_env
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            clean_env = {k: v for k, v in os.environ.items() if k not in ("DJANGO_SECRET_KEY", "DJANGO_DEBUG")}
+            with patch.dict(os.environ, clean_env, clear=True):
+                created = ensure_local_env(tmp_path)
+                self.assertTrue(created)
+                env_text = (tmp_path / ".env").read_text(encoding="utf-8")
+                self.assertIn("DB_ENGINE=sqlite", env_text)
+                self.assertIn("DJANGO_SECRET_KEY=", env_text)
+                self.assertFalse(ensure_local_env(tmp_path))

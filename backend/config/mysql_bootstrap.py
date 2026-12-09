@@ -31,6 +31,10 @@ def ensure_local_mysql_running(base_dir: Path) -> None:
             key, value = line.split("=", 1)
             os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
+    db_engine = os.environ.get("DB_ENGINE", "").strip().lower()
+    if db_engine == "sqlite" or (not db_engine and not os.environ.get("DB_PASSWORD")):
+        return
+
     db_host = os.environ.get("DB_HOST", "127.0.0.1").strip()
     try:
         db_port = int(os.environ.get("DB_PORT", "3306"))
