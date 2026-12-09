@@ -1,6 +1,3 @@
 @echo off
-if exist "D:\mysql-8.0\start-mysql.bat" (
-    call "D:\mysql-8.0\start-mysql.bat"
-) else (
-    echo Portable MySQL not found at D:\mysql-8.0. Ensure your MySQL service is running on port 3306.
-)
+echo Checking local MySQL service on port 3306 (optional when using DB_ENGINE=sqlite)...
+net start MySQL80 2>nul || echo If using MySQL, ensure your MySQL 8.0 service is running on port 3306.

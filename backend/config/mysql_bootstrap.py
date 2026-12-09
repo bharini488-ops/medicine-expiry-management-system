@@ -44,8 +44,12 @@ def ensure_local_mysql_running(base_dir: Path) -> None:
     if db_host not in ("127.0.0.1", "localhost") or _is_port_open(db_host, db_port):
         return
 
-    mysqld_exe = Path(r"D:\mysql-8.0\mysql-8.0.46-winx64\bin\mysqld.exe")
-    my_ini = Path(r"D:\mysql-8.0\my.ini")
+    portable_dir = os.environ.get("PORTABLE_MYSQL_DIR", "").strip()
+    if not portable_dir:
+        return
+
+    mysqld_exe = Path(portable_dir) / "mysql-8.0.46-winx64" / "bin" / "mysqld.exe"
+    my_ini = Path(portable_dir) / "my.ini"
     if not (mysqld_exe.exists() and my_ini.exists()):
         return
 

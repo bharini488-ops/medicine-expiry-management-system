@@ -13,15 +13,16 @@ A full-stack, single-owner pharmacy inventory and automated batch-expiry trackin
 ## Quick Start (Windows)
 ### First-Time Setup on a New System
 Run one command from the project root after cloning:
-- **Interactive (enter your own ID/password or press Enter for defaults)**: `.\setup.bat`
-- **Zero-prompt auto setup**: `.\setup.bat --auto`
+```powershell
+.\setup.bat
+```
 
-`setup.bat` installs backend & frontend dependencies, auto-generates `backend/.env` (using SQLite out-of-the-box if MySQL 8.0 is not configured), runs migrations, creates the owner login, and seeds sample medicines/batches/alerts.
+`setup.bat` installs backend Python and frontend npm dependencies and ensures `backend/.env` and the included pre-populated `backend/db.sqlite3` database are ready.
 
 ### Running the App
 Run everything cleanly with the included launcher scripts or from separate VS Code terminals:
 - **One-click / One-command**: `.\start-all.bat`
-- **Backend only**: `.\start-backend.bat` (auto-starts portable MySQL if configured and present at `D:\mysql-8.0`, then runs `python manage.py runserver 127.0.0.1:8000`)
+- **Backend only**: `.\start-backend.bat` (runs `python manage.py runserver 127.0.0.1:8000`)
 - **Frontend only**: `.\start-frontend.bat` (runs `npm run dev` on `http://127.0.0.1:5173`)
 
 ## Documentation
