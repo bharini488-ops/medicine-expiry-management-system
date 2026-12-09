@@ -1,11 +1,13 @@
 /**
  * Web Audio API medical alarm synthesizer for batches expiring today.
- * Avoids external audio asset failures while supporting clean start/stop control.
+ * Uses a monotonic generation guard and AudioContext suspension so stopAlarmSound()
+ * always halts audio immediately with zero leaked intervals across async boundaries.
  */
 
 let sharedAudioCtx = null;
 let alarmIntervalId = null;
 let activeOscillators = [];
+let alarmGeneration = 0;
 
 function getAudioContext() {
   if (typeof window === "undefined") return null;
@@ -15,6 +17,22 @@ function getAudioContext() {
     sharedAudioCtx = new AudioCtx();
   }
   return sharedAudioCtx;
+}
+
+function clearTimersAndNodes() {
+  if (alarmIntervalId !== null) {
+    window.clearInterval(alarmIntervalId);
+    alarmIntervalId = null;
+  }
+  activeOscillators.forEach((osc) => {
+    try {
+      osc.stop();
+      osc.disconnect();
+    } catch {
+      // Ignore already stopped oscillators
+    }
+  });
+  activeOscillators = [];
 }
 
 export async function unlockAudioContext() {
@@ -55,16 +73,18 @@ function playTonePulse(ctx, startOffset, frequency, duration) {
   };
 }
 
-function playAlarmPattern(ctx) {
+function playAlarmPattern(ctx, expectedGen) {
+  if (expectedGen !== alarmGeneration) return;
   if (!ctx || ctx.state !== "running") return;
-  // Crisp 3-pulse clinical attention alarm (A5 -> D6 -> A5)
   playTonePulse(ctx, 0.0, 880, 0.16);
   playTonePulse(ctx, 0.2, 1174.66, 0.16);
   playTonePulse(ctx, 0.42, 880, 0.24);
 }
 
 export async function startAlarmSound() {
-  stopAlarmSound();
+  const myGen = ++alarmGeneration;
+  clearTimersAndNodes();
+
   const ctx = getAudioContext();
   if (!ctx) return false;
 
@@ -76,14 +96,23 @@ export async function startAlarmSound() {
     }
   }
 
+  // Abort if stopAlarmSound() or a newer startAlarmSound() happened while awaiting resume()
+  if (myGen !== alarmGeneration) {
+    return false;
+  }
+
   if (ctx.state === "running") {
-    playAlarmPattern(ctx);
+    playAlarmPattern(ctx, myGen);
   }
 
   alarmIntervalId = window.setInterval(() => {
+    if (myGen !== alarmGeneration) {
+      clearTimersAndNodes();
+      return;
+    }
     const activeCtx = getAudioContext();
     if (activeCtx && activeCtx.state === "running") {
-      playAlarmPattern(activeCtx);
+      playAlarmPattern(activeCtx, myGen);
     }
   }, 1500);
 
@@ -91,17 +120,9 @@ export async function startAlarmSound() {
 }
 
 export function stopAlarmSound() {
-  if (alarmIntervalId !== null) {
-    window.clearInterval(alarmIntervalId);
-    alarmIntervalId = null;
+  alarmGeneration += 1;
+  clearTimersAndNodes();
+  if (sharedAudioCtx && sharedAudioCtx.state === "running") {
+    sharedAudioCtx.suspend().catch(() => {});
   }
-  activeOscillators.forEach((osc) => {
-    try {
-      osc.stop();
-      osc.disconnect();
-    } catch {
-      // Ignore already stopped oscillators
-    }
-  });
-  activeOscillators = [];
 }
